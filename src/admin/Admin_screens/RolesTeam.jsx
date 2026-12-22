@@ -37,35 +37,41 @@ export default function RolesTeam({
   const [assignLoading, setAssignLoading] = useState(false);
   const [assignMsg, setAssignMsg] = useState('');
 
-  useEffect(() => {
-    if (!isSupabaseConfigured || !supabase) return;
-    supabase.rpc('get_auth_team_members').then(({ data, error }) => {
-      if (!error && Array.isArray(data) && data.length > 0) {
-        setAuthMembers(
-          data.map((u) => ({
-            id: u.id,
-            name: u.name,
-            email: u.email,
-            role: u.role,
-            active: u.status === 'Active',
-            lastLogin: u.last_login,
-          }))
-        );
-      }
-    });
-    if (isAdmin) {
-      setAssignLoading(true);
-      supabase
-        .from('editor_university_assignments')
-        .select('id, user_id, university_id, created_at')
-        .order('created_at', { ascending: false })
-        .then(({ data, error }) => {
-          if (!error && Array.isArray(data)) setAssignments(data);
-          else if (error) setAssignMsg(error.message || 'Failed to load assignments.');
-          setAssignLoading(false);
-        });
+  const loadAuthMembers = React.useCallback(async () => {
+    if (!isAdmin || !isSupabaseConfigured || !supabase) return;
+    const { data, error } = await supabase.rpc('get_auth_team_members');
+    if (error) {
+      setAssignMsg(`Failed to load editors: ${error.message || 'RPC unavailable.'}`);
+      return;
+    }
+    if (Array.isArray(data)) {
+      setAuthMembers(
+        data.map((u) => ({
+          id: u.id,
+          name: u.name,
+          email: u.email,
+          role: u.role,
+          active: u.status === 'Active',
+          lastLogin: u.last_login,
+        }))
+      );
     }
   }, [isAdmin]);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured || !supabase || !isAdmin) return;
+    loadAuthMembers();
+    setAssignLoading(true);
+    supabase
+      .from('editor_university_assignments')
+      .select('id, user_id, university_id, created_at')
+      .order('created_at', { ascending: false })
+      .then(({ data, error }) => {
+        if (!error && Array.isArray(data)) setAssignments(data);
+        else if (error) setAssignMsg(error.message || 'Failed to load assignments.');
+        setAssignLoading(false);
+      });
+  }, [isAdmin, loadAuthMembers]);
 
   const editorAccounts = React.useMemo(
     () => authMembers.filter((m) => /editor/i.test(m.role || '')),
@@ -163,6 +169,7 @@ export default function RolesTeam({
         active: true,
         lastLogin: 'Created (MFA Pending)',
       });
+      await loadAuthMembers();
       setNewMember({ name: '', email: '', password: '', role: ROLES[1] });
       setShowAddModal(false);
     } catch (err) {
