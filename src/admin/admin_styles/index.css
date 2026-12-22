@@ -1,0 +1,32 @@
+@import "tailwindcss";
+
+@layer base {
+  * {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  *::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background-color: #F6F7FB;
+    color: #111842;
+    margin: 0;
+  }
+
+  button:not(:has(p, div)) {
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 1023px) {
+  html, body, #root {
+    max-width: 100vw;
+    overflow-x: hidden;
+  }
+}

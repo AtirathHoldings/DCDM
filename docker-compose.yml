@@ -1,0 +1,23 @@
+services:
+  backend:
+    build: ./backend
+    ports:
+      - "8080:8080"
+    environment:
+      - SUPABASE_JWT_ISSUER=${SUPABASE_JWT_ISSUER:-https://shhwrfxjmilrpqsvyijf.supabase.co/auth/v1}
+      - SUPABASE_JWKS_URI=${SUPABASE_JWKS_URI:-https://shhwrfxjmilrpqsvyijf.supabase.co/auth/v1/.well-known/jwks.json}
+      - CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS:-http://localhost:4173,http://127.0.0.1:4173,http://localhost:5173}
+      - SPRING_DATASOURCE_URL=${SPRING_DATASOURCE_URL:-}
+      - SPRING_DATASOURCE_USERNAME=${SPRING_DATASOURCE_USERNAME:-postgres}
+      - SPRING_DATASOURCE_PASSWORD=${SPRING_DATASOURCE_PASSWORD:-}
+
+  frontend:
+    build:
+      context: .
+      args:
+        VITE_SUPABASE_URL: ${VITE_SUPABASE_URL:-}
+        VITE_SUPABASE_ANON_KEY: ${VITE_SUPABASE_ANON_KEY:-}
+    ports:
+      - "4173:80"
+    depends_on:
+      - backend
