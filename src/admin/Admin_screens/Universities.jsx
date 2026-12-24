@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { downloadCsv } from '../../lib/csvUtils';
 import {
   Download,
   Plus,
@@ -93,16 +94,7 @@ export default function Universities({
       u.activeCourses,
       u.portalUrl || '',
     ]);
-    const csv = [headers, ...rows]
-      .map((row) => row.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','))
-      .join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `degreechahiye-universities-${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadCsv(`degreechahiye-universities-${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
   };
 
   return (

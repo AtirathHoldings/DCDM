@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { downloadCsv } from '../../lib/csvUtils';
 import {
   Award,
   PhoneCall,
@@ -267,16 +268,7 @@ export default function CounsellorManagement({
       `${c.callsConnectedToday}/${c.callsAttemptedToday}`,
       c.monthlyTarget,
     ]);
-    const csv = [headers, ...rows]
-      .map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(','))
-      .join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `counsellor-scorecard-${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadCsv(`counsellor-scorecard-${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
     showToast(`Exported scorecard for ${filtered.length} counsellor(s).`);
   };
 

@@ -33,6 +33,15 @@ const ALLOWED_ROLES = new Set([
   'Digital / Content Editor',
 ]);
 
+function normalizeRole(raw: unknown): string {
+  const s = String(raw || '').trim().toUpperCase().replace(/\s+/g, '_');
+  if (s === 'SUPER_ADMIN') return 'SUPER_ADMIN';
+  if (s === 'ADMIN') return 'ADMIN';
+  if (s === 'COUNSELLOR') return 'COUNSELLOR';
+  if (s === 'EDITOR' || s === 'DIGITAL_/_CONTENT_EDITOR') return 'EDITOR';
+  return '';
+}
+
 function decodeJwtPayload(token: string): Record<string, unknown> | null {
   try {
     const parts = token.split('.');
@@ -78,16 +87,47 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ error: 'Invalid or expired session' }, 401);
   }
 
-  const callerRole = String(userData.user.app_metadata?.role || '').trim();
-  const isSuperAdmin = callerRole === 'Super Admin' || callerRole === 'SUPER_ADMIN';
-  const isAdmin = callerRole === 'Admin' || callerRole === 'ADMIN';
+  const callerNormRole = normalizeRole(userData.user.app_metadata?.role);
+  const isSuperAdmin = callerNormRole === 'SUPER_ADMIN';
+  const isAdmin = callerNormRole === 'ADMIN';
   if (!isSuperAdmin && !isAdmin) {
     return jsonResponse({ error: 'Forbidden: Admin or Super Admin required' }, 403);
   }
 
   const claims = decodeJwtPayload(token);
-  if (claims?.aal !== 'aal2') {
+  if (String(claims?.aal || '').toLowerCase() !== 'aal2') {
     return jsonResponse({ error: 'MFA (aal2) verification required' }, 403);
+  }
+
+  // Enforce caller active-account status, role match, and token freshness
+  let { data: callerTeamRow } = await supabaseAdmin
+    .from('team_members')
+    .select('id, role, active, tokens_valid_after')
+    .eq('auth_user_id', userData.user.id)
+    .limit(1)
+    .maybeSingle();
+
+  if (!callerTeamRow && userData.user.email) {
+    const fallback = await supabaseAdmin
+      .from('team_members')
+      .select('id, role, active, tokens_valid_after')
+      .ilike('email', userData.user.email.trim().toLowerCase())
+      .limit(1)
+      .maybeSingle();
+    callerTeamRow = fallback.data;
+  }
+
+  if (!callerTeamRow || !callerTeamRow.active) {
+    return jsonResponse({ error: 'Caller account is deactivated' }, 403);
+  }
+  if (normalizeRole(callerTeamRow.role) !== callerNormRole) {
+    return jsonResponse({ error: 'Caller authorization changed; please sign in again' }, 403);
+  }
+  if (callerTeamRow.tokens_valid_after) {
+    const validAfterSec = Math.floor(new Date(callerTeamRow.tokens_valid_after).getTime() / 1000);
+    if (Number(claims?.iat || 0) < validAfterSec) {
+      return jsonResponse({ error: 'Session revoked; please sign in again' }, 403);
+    }
   }
 
   let body: { name?: string; email?: string; password?: string; role?: string };
@@ -135,11 +175,13 @@ Deno.serve(async (req: Request) => {
     .from('team_members')
     .insert({
       member_code: tempCode,
+      auth_user_id: created.user.id,
       name,
       email,
       password_hash: 'managed_by_supabase_auth',
       role,
       active: true,
+      authz_version: 1,
       created_at: new Date().toISOString(),
     })
     .select('id, member_code')
@@ -163,7 +205,7 @@ Deno.serve(async (req: Request) => {
   // Record audit log without storing passwords or hashes
   const { error: auditErr } = await supabaseAdmin.from('audit_logs').insert({
     actor_id: userData.user.id,
-    actor_role: callerRole,
+    actor_role: String(userData.user.app_metadata?.role || callerNormRole),
     actor_email: userData.user.email || '',
     action: 'CREATE_USER',
     table_name: 'team_members',

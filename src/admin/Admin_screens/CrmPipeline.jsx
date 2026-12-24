@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { downloadCsv, sanitizeCsvValue } from '../../lib/csvUtils';
 import {
   LayoutGrid,
   Table as TableIcon,
@@ -284,14 +285,7 @@ export default function CrmPipeline({
       l.source,
       l.followUpAt,
     ]);
-    const csv = [headers, ...rows].map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `degreechahiye-crm-leads-${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadCsv(`degreechahiye-crm-leads-${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
   };
 
   const handleLogCall = (leadId) => {
@@ -397,11 +391,7 @@ export default function CrmPipeline({
     return result;
   };
 
-  const sanitizeCell = (val) => {
-    const str = String(val ?? '').trim();
-    // Prevent CSV formula injection (=, +, -, @, tab, CR)
-    return /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
-  };
+  const sanitizeCell = (val) => sanitizeCsvValue(String(val ?? '').trim());
 
   const normalizeLeadRecord = (raw) => {
     const map = {};

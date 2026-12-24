@@ -344,9 +344,9 @@ export async function fetchEnquiriesDb() {
 
 export async function insertEnquiryDb(enq) {
   if (!isSupabaseConfigured) return null;
-  const { error } = await supabase
-    .from('student_enquiries')
-    .insert({
+  const { data, error } = await supabase.functions.invoke('submit-public-form', {
+    body: {
+      formType: 'enquiry',
       student_name: enq.student || enq.name || 'Website Visitor',
       phone: enq.phone || '',
       email: enq.email || '',
@@ -355,10 +355,14 @@ export async function insertEnquiryDb(enq) {
       trigger_field: enq.triggerField || enq.source || 'Counselling Request',
       page_url: enq.pageUrl || enq.page || '/',
       source: enq.source || 'Website Form',
-      status: 'New',
       question: enq.question || enq.message || '',
-    });
-  if (error) throw error;
+      captchaToken: enq.captchaToken || '',
+      website: enq.website || '',
+    },
+  });
+  if (error || data?.error) {
+    throw new Error(data?.error || error?.message || 'Unable to submit enquiry right now.');
+  }
   return true;
 }
 
@@ -508,9 +512,9 @@ export async function fetchAllReviewsAdminDb() {
 
 export async function submitPublicReviewDb(review) {
   if (!isSupabaseConfigured) return null;
-  const { error } = await supabase
-    .from('student_reviews')
-    .insert({
+  const { data, error } = await supabase.functions.invoke('submit-public-form', {
+    body: {
+      formType: 'review',
       student_name: review.name,
       phone: review.phone || '',
       email: review.email || '',
@@ -520,11 +524,13 @@ export async function submitPublicReviewDb(review) {
       rating: Number(review.rating) || 5,
       review_body: review.body,
       id_doc_url: review.idDoc || '',
-      verified_student: false,
-      status: 'Pending',
-      flagged_reason: review.flaggedReason || '',
-    });
-  if (error) throw error;
+      captchaToken: review.captchaToken || '',
+      website: review.website || '',
+    },
+  });
+  if (error || data?.error) {
+    throw new Error(data?.error || error?.message || 'Unable to submit review right now.');
+  }
   return true;
 }
 
@@ -570,28 +576,33 @@ export async function fetchCmsContentDb() {
   };
 }
 
-export async function saveCmsContentDb(content) {
+export async function saveCmsContentDb(content, { canEditSettings = true } = {}) {
   if (!isSupabaseConfigured) return;
-  await supabase.from('cms_settings').upsert({
-    id: 1,
-    hero_title: content.heroTitle,
-    hero_subtitle: content.heroSubtitle,
-    show_counters: Boolean(content.showCounters),
-    counters: content.counters || {},
-    global_notice: content.globalNotice,
-    updated_at: new Date().toISOString(),
-  });
+  if (canEditSettings) {
+    const { error: settingsErr } = await supabase.from('cms_settings').upsert({
+      id: 1,
+      hero_title: content.heroTitle,
+      hero_subtitle: content.heroSubtitle,
+      show_counters: Boolean(content.showCounters),
+      counters: content.counters || {},
+      global_notice: content.globalNotice,
+      updated_at: new Date().toISOString(),
+    });
+    if (settingsErr) throw settingsErr;
+  }
   if (Array.isArray(content.faqs)) {
-    await supabase.from('cms_faqs').delete().neq('id', 0);
+    const { error: delErr } = await supabase.from('cms_faqs').delete().neq('id', 0);
+    if (delErr) throw delErr;
     if (content.faqs.length > 0) {
-      await supabase.from('cms_faqs').insert(
+      const { error: insErr } = await supabase.from('cms_faqs').insert(
         content.faqs.map((f, idx) => ({
-          question: f.q,
-          answer: f.a,
+          question: f.question ?? f.q,
+          answer: f.answer ?? f.a,
           sort_order: idx + 1,
           published: Boolean(f.published),
         }))
       );
+      if (insErr) throw insErr;
     }
   }
 }

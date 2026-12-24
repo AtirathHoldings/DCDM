@@ -22,6 +22,8 @@ export default function Reviews() {
 <label>Your review <small id="rvcnt">0 / 1000</small><textarea id="rvb" rows="6" maxLength="1000" placeholder="What was good, what was not? Teaching, exams, support, fees, recognition… Please don't include phone numbers or abuse."></textarea></label>
 <label className="rvc"><input type="checkbox" id="rva" /><span>I am 18 years or older.</span></label>
 <label className="rvc"><input type="checkbox" id="rvc" /><span>I agree that Degedu Solutions Private Limited (DegreeChahiye) may publish my name, rating and review on degreechahiye.com, and that it may edit out phone numbers or abusive text. I can ask to remove it any time. If I upload an ID card, I agree that it may be viewed by the team to verify me and will then be deleted. I have read the <a href="/legal#privacy">Privacy Policy</a>.</span></label>
+<div style={{ position: 'absolute', left: '-9999px' }} aria-hidden="true"><label htmlFor="cf-hp-review">Website</label><input id="cf-hp-review" name="website" type="text" tabIndex={-1} autoComplete="off" /></div>
+<div id="cf-ts-review"></div>
 <p id="rvmsg" className="rvmsg" role="status"></p>
 <button type="submit" className="btn big" id="rvsub">Submit for review</button>
 </form>

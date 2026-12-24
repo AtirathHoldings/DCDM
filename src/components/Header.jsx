@@ -55,14 +55,12 @@ export default function Header({ activeMenu }) {
       if (!active || document.prerendering || isSessionInvalidatedForTab()) return;
       const role = session?.user?.app_metadata?.role ?? null;
       if (session?.user && role && allowedRoles.includes(role)) {
-        const isPrivileged = ['Super Admin', 'Admin', 'SUPER_ADMIN', 'ADMIN'].includes(role);
-        if (isPrivileged) {
-          const { data: aalData } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-          if (aalData?.currentLevel !== 'aal2') {
-            clearTabSessionActive();
-            if (active) setAdminUser(null);
-            return;
-          }
+        // Task 7: Enforce AAL2 MFA for ALL 4 team roles
+        const { data: aalData } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+        if (aalData?.currentLevel !== 'aal2') {
+          clearTabSessionActive();
+          if (active) setAdminUser(null);
+          return;
         }
         const u = session.user;
         const name =

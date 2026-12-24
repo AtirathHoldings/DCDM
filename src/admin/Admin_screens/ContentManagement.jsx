@@ -49,7 +49,8 @@ function loadStoredContent() {
   return null;
 }
 
-export default function ContentManagement() {
+export default function ContentManagement({ userRole = '' }) {
+  const canEditSettings = ['Super Admin', 'Admin', 'SUPER_ADMIN', 'ADMIN'].includes(userRole);
   const [stored] = useState(loadStoredContent);
   const [heroTitle, setHeroTitle] = useState(
     stored?.heroTitle || 'Compare UGC-DEB Approved Online Degrees Without Guesswork'
@@ -119,7 +120,10 @@ export default function ContentManagement() {
 
   const handleSaveAll = () => {
     if (isSupabaseConfigured) {
-      saveCmsContentDb({ heroTitle, heroSubtitle, showCounters, counters, globalNotice, faqs }).catch(() => {});
+      saveCmsContentDb(
+        { heroTitle, heroSubtitle, showCounters, counters, globalNotice, faqs },
+        { canEditSettings }
+      ).catch(() => {});
     }
     setSavedBanner(true);
     setTimeout(() => setSavedBanner(false), 2500);
@@ -180,8 +184,9 @@ export default function ContentManagement() {
             <input
               type="text"
               value={heroTitle}
+              disabled={!canEditSettings}
               onChange={(e) => setHeroTitle(e.target.value)}
-              className="w-full border border-slate-200 rounded-lg px-3 py-2 text-[13px] font-medium text-[#111842] focus:outline-none focus:ring-2 focus:ring-[#1C246B]/15"
+              className="w-full border border-slate-200 rounded-lg px-3 py-2 text-[13px] font-medium text-[#111842] focus:outline-none focus:ring-2 focus:ring-[#1C246B]/15 disabled:bg-slate-50 disabled:text-slate-500"
             />
           </div>
 
@@ -192,8 +197,9 @@ export default function ContentManagement() {
             <textarea
               rows={2}
               value={heroSubtitle}
+              disabled={!canEditSettings}
               onChange={(e) => setHeroSubtitle(e.target.value)}
-              className="w-full border border-slate-200 rounded-lg px-3 py-2 text-[12.5px] text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#1C246B]/15"
+              className="w-full border border-slate-200 rounded-lg px-3 py-2 text-[12.5px] text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#1C246B]/15 disabled:bg-slate-50 disabled:text-slate-500"
             />
           </div>
 
@@ -206,6 +212,7 @@ export default function ContentManagement() {
                 <input
                   type="checkbox"
                   checked={showCounters}
+                  disabled={!canEditSettings}
                   onChange={(e) => setShowCounters(e.target.checked)}
                   className="rounded border-slate-300 text-[#1C246B]"
                 />
@@ -216,20 +223,23 @@ export default function ContentManagement() {
               <input
                 type="text"
                 value={counters.universities}
+                disabled={!canEditSettings}
                 onChange={(e) => setCounters({ ...counters, universities: e.target.value })}
-                className="border border-slate-200 rounded-lg px-3 py-1.5 text-[12px] text-slate-700"
+                className="border border-slate-200 rounded-lg px-3 py-1.5 text-[12px] text-slate-700 disabled:bg-slate-50 disabled:text-slate-500"
               />
               <input
                 type="text"
                 value={counters.programmes}
+                disabled={!canEditSettings}
                 onChange={(e) => setCounters({ ...counters, programmes: e.target.value })}
-                className="border border-slate-200 rounded-lg px-3 py-1.5 text-[12px] text-slate-700"
+                className="border border-slate-200 rounded-lg px-3 py-1.5 text-[12px] text-slate-700 disabled:bg-slate-50 disabled:text-slate-500"
               />
               <input
                 type="text"
                 value={counters.session}
+                disabled={!canEditSettings}
                 onChange={(e) => setCounters({ ...counters, session: e.target.value })}
-                className="border border-slate-200 rounded-lg px-3 py-1.5 text-[12px] text-slate-700"
+                className="border border-slate-200 rounded-lg px-3 py-1.5 text-[12px] text-slate-700 disabled:bg-slate-50 disabled:text-slate-500"
               />
             </div>
           </div>
@@ -245,7 +255,9 @@ export default function ContentManagement() {
           </div>
 
           <div className="bg-[#FEF3C7]/70 border border-[#FDE68A] rounded-lg p-3 text-[11.5px] text-[#92400E]">
-            Global compliance notice appears on university pages, course cards, and enquiry forms.
+            {canEditSettings
+              ? 'Global compliance notice appears on university pages, course cards, and enquiry forms.'
+              : 'Read-only for Editors. Contact an Admin or Super Admin to update global site settings & notices.'}
           </div>
 
           <div>
@@ -255,8 +267,9 @@ export default function ContentManagement() {
             <textarea
               rows={5}
               value={globalNotice}
+              disabled={!canEditSettings}
               onChange={(e) => setGlobalNotice(e.target.value)}
-              className="w-full border border-slate-200 rounded-lg px-3 py-2 text-[12.5px] text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#1C246B]/15"
+              className="w-full border border-slate-200 rounded-lg px-3 py-2 text-[12.5px] text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#1C246B]/15 disabled:bg-slate-50 disabled:text-slate-500"
             />
           </div>
 

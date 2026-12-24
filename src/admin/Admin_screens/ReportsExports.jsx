@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { downloadCsv } from '../../lib/csvUtils';
 import {
   Download,
   FileSpreadsheet,
@@ -7,19 +8,6 @@ import {
   TrendingUp,
   ExternalLink,
 } from 'lucide-react';
-
-function downloadCsv(filename, headers, rows) {
-  const csv = [headers, ...rows]
-    .map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','))
-    .join('\n');
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
-}
 
 export default function ReportsExports({
   leads = [],

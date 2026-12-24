@@ -1,4 +1,7 @@
-﻿project_id = "degreechahiye-staging"
+project_id = "degreechahiye-staging"
 
 [functions.ad-lead-webhook]
+verify_jwt = false
+
+[functions.submit-public-form]
 verify_jwt = false

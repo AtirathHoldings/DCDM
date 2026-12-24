@@ -100,6 +100,8 @@ export default function ShellWidgets() {
               <option>BSc</option>
             </select>
             <label className="pqk"><input type="checkbox" id="pqc2" /> I agree to be contacted by a counsellor about my inquiry.</label>
+            <div style={{ position: 'absolute', left: '-9999px' }} aria-hidden="true"><label htmlFor="cf-hp-popup">Website</label><input id="cf-hp-popup" name="website" type="text" tabIndex={-1} autoComplete="off" /></div>
+            <div id="cf-ts-popup"></div>
             <button type="button" className="btn pqb" id="pqgo">Request a call</button>
             <p className="pqm" id="pqm" role="alert"></p>
             <p className="pqo">

@@ -20,6 +20,7 @@ export default function RolesTeam({
   members = [],
   universities = [],
   userRole = '',
+  currentUserEmail = '',
   onToggleMemberActive,
   onChangeMemberRole,
   onAddMember,
@@ -115,12 +116,24 @@ export default function RolesTeam({
     return [...authMembers, ...remainingLocal];
   }, [authMembers, members]);
 
-  const toggleActive = (id) => {
-    onToggleMemberActive?.(id);
+  const toggleActive = async (member) => {
+    setAssignMsg('');
+    const res = await onToggleMemberActive?.(member.id, member.email);
+    if (res?.error) {
+      setAssignMsg(res.error);
+      return;
+    }
+    await loadAuthMembers();
   };
 
-  const changeRole = (id, role) => {
-    onChangeMemberRole?.(id, role);
+  const changeRole = async (member, role) => {
+    setAssignMsg('');
+    const res = await onChangeMemberRole?.(member.id, role, member.email);
+    if (res?.error) {
+      setAssignMsg(res.error);
+      return;
+    }
+    await loadAuthMembers();
   };
 
   const handleAddMember = async (e) => {
@@ -220,27 +233,34 @@ export default function RolesTeam({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {displayedMembers.map((m) => (
+              {displayedMembers.map((m) => {
+                const isSelf = Boolean(currentUserEmail) && (m.email || '').toLowerCase() === currentUserEmail.toLowerCase();
+                const targetPrivileged = ['Super Admin', 'Admin', 'SUPER_ADMIN', 'ADMIN'].includes(m.role);
+                const canModifyTarget = !isSelf && (isSuperAdmin || !targetPrivileged);
+                return (
                 <tr key={m.id} className="hover:bg-slate-50/70">
                   <td className="p-3.5">
-                    <p className="font-bold text-[#111842]">{m.name}</p>
+                    <p className="font-bold text-[#111842]">{m.name}{isSelf ? ' (You)' : ''}</p>
                     <p className="text-[11px] text-slate-500">{m.email}</p>
                   </td>
                   <td className="p-3.5">
                     <select
                       value={m.role}
-                      onChange={(e) => changeRole(m.id, e.target.value)}
-                      className="text-[12px] border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white font-medium text-slate-700"
+                      disabled={!canModifyTarget}
+                      onChange={(e) => changeRole(m, e.target.value)}
+                      className="text-[12px] border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white font-medium text-slate-700 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
-                      {ROLES.map((r) => (
+                      {ROLES.filter((r) => isSuperAdmin || r === m.role || !['Super Admin', 'Admin'].includes(r)).map((r) => (
                         <option key={r} value={r}>{r}</option>
                       ))}
                     </select>
                   </td>
                   <td className="p-3.5">
                     <button
-                      onClick={() => toggleActive(m.id)}
-                      className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors ${
+                      type="button"
+                      disabled={!canModifyTarget}
+                      onClick={() => toggleActive(m)}
+                      className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
                         m.active
                           ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                           : 'bg-slate-100 text-slate-500 border-slate-200'
@@ -251,7 +271,8 @@ export default function RolesTeam({
                   </td>
                   <td className="p-3.5 text-[12px] text-slate-500">{m.lastLogin}</td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>

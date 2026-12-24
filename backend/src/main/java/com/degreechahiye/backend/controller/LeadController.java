@@ -5,12 +5,8 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.util.Collection;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicLong;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -56,11 +52,11 @@ public class LeadController {
         @Size(max = 1000) String notes
     ) {}
 
-    @Autowired(required = false)
-    private JdbcTemplate jdbcTemplate;
+    private final JdbcTemplate jdbcTemplate;
 
-    private final Map<Long, LeadRecord> testLeads = new ConcurrentHashMap<>();
-    private final AtomicLong testIdSeq = new AtomicLong(1);
+    public LeadController(JdbcTemplate jdbcTemplate) {
+        this.jdbcTemplate = jdbcTemplate;
+    }
 
     @GetMapping("/health")
     public ResponseEntity<Map<String, String>> health() {
@@ -82,35 +78,23 @@ public class LeadController {
         @AuthenticationPrincipal Jwt jwt,
         Authentication authentication
     ) {
-        if (jdbcTemplate != null) {
-            if (isAdmin(authentication)) {
-                List<LeadRecord> rows = jdbcTemplate.query(
-                    "SELECT id, name, phone, counsellor_id FROM public.crm_leads ORDER BY created_at DESC LIMIT 500",
-                    LeadController::mapRow
-                );
-                return ResponseEntity.ok(rows);
-            }
-            Long counsellorId = resolveCounsellorId(jwt);
-            if (counsellorId == null) {
-                return ResponseEntity.ok(List.of());
-            }
+        if (isAdmin(authentication)) {
             List<LeadRecord> rows = jdbcTemplate.query(
-                "SELECT id, name, phone, counsellor_id FROM public.crm_leads WHERE counsellor_id = ? ORDER BY created_at DESC LIMIT 500",
-                LeadController::mapRow,
-                counsellorId
+                "SELECT id, name, phone, counsellor_id FROM public.crm_leads ORDER BY created_at DESC LIMIT 500",
+                LeadController::mapRow
             );
             return ResponseEntity.ok(rows);
         }
-
-        Collection<LeadRecord> all = testLeads.values();
-        if (isAdmin(authentication)) {
-            return ResponseEntity.ok(List.copyOf(all));
+        Long counsellorId = resolveActiveCounsellorId(jwt);
+        if (counsellorId == null) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
-        String callerId = jwt.getSubject();
-        List<LeadRecord> owned = all.stream()
-            .filter(l -> callerId != null && callerId.equals(l.assignedCounsellorId()))
-            .toList();
-        return ResponseEntity.ok(owned);
+        List<LeadRecord> rows = jdbcTemplate.query(
+            "SELECT id, name, phone, counsellor_id FROM public.crm_leads WHERE counsellor_id = ? ORDER BY created_at DESC LIMIT 500",
+            LeadController::mapRow,
+            counsellorId
+        );
+        return ResponseEntity.ok(rows);
     }
 
     @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'COUNSELLOR')")
@@ -120,32 +104,18 @@ public class LeadController {
         @AuthenticationPrincipal Jwt jwt,
         Authentication authentication
     ) {
-        if (jdbcTemplate != null) {
-            List<LeadRecord> rows = jdbcTemplate.query(
-                "SELECT id, name, phone, counsellor_id FROM public.crm_leads WHERE id = ?",
-                LeadController::mapRow,
-                id
-            );
-            if (rows.isEmpty()) {
-                return ResponseEntity.notFound().build();
-            }
-            LeadRecord lead = rows.get(0);
-            if (!isAdmin(authentication)) {
-                Long counsellorId = resolveCounsellorId(jwt);
-                if (counsellorId == null || !String.valueOf(counsellorId).equals(lead.assignedCounsellorId())) {
-                    return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-                }
-            }
-            return ResponseEntity.ok(lead);
-        }
-
-        LeadRecord lead = testLeads.get(id);
-        if (lead == null) {
+        List<LeadRecord> rows = jdbcTemplate.query(
+            "SELECT id, name, phone, counsellor_id FROM public.crm_leads WHERE id = ?",
+            LeadController::mapRow,
+            id
+        );
+        if (rows.isEmpty()) {
             return ResponseEntity.notFound().build();
         }
+        LeadRecord lead = rows.get(0);
         if (!isAdmin(authentication)) {
-            String callerId = jwt.getSubject();
-            if (callerId == null || !callerId.equals(lead.assignedCounsellorId())) {
+            Long counsellorId = resolveActiveCounsellorId(jwt);
+            if (counsellorId == null || !String.valueOf(counsellorId).equals(lead.assignedCounsellorId())) {
                 return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
             }
         }
@@ -156,47 +126,43 @@ public class LeadController {
     @PostMapping("/leads")
     public ResponseEntity<Map<String, Object>> createLead(
         @Valid @RequestBody CreateLeadRequest request,
-        @AuthenticationPrincipal Jwt jwt
+        @AuthenticationPrincipal Jwt jwt,
+        Authentication authentication
     ) {
         String callerId = jwt.getSubject();
         if (callerId == null || callerId.isBlank()) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
+        Long counsellorId = isAdmin(authentication) ? null : resolveActiveCounsellorId(jwt);
+        if (!isAdmin(authentication) && counsellorId == null) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
         String safeName = sanitize(request.name());
         String safePhone = sanitize(request.phone());
-
-        if (jdbcTemplate != null) {
-            Long counsellorId = resolveCounsellorId(jwt);
-            Long newId = jdbcTemplate.queryForObject(
-                "INSERT INTO public.crm_leads (name, phone, email, target_degree, university_name, source, counsellor_id, created_at, updated_at) " +
-                "VALUES (?, ?, ?, ?, ?, ?, ?, NOW(), NOW()) RETURNING id",
-                Long.class,
-                safeName,
-                safePhone,
-                sanitize(request.email()),
-                sanitize(request.targetDegree()),
-                sanitize(request.university()),
-                sanitize(request.source()),
-                counsellorId
-            );
-            return ResponseEntity.ok(Map.of(
-                "ok", true,
-                "id", newId != null ? newId : 0L,
-                "createdBy", callerId,
-                "name", safeName,
-                "phone", safePhone
-            ));
+        String safeSource = sanitize(request.source());
+        if (safeSource.isEmpty()) {
+            safeSource = "Backend API";
         }
-
-        long id = testIdSeq.getAndIncrement();
-        LeadRecord saved = new LeadRecord(id, safeName, safePhone, callerId, callerId);
-        testLeads.put(id, saved);
+        Long newId = jdbcTemplate.queryForObject(
+            "INSERT INTO public.crm_leads " +
+            "(name, phone, email, target_degree, university_name, source, stage, attribution, options_shared, counsellor_id, created_at, updated_at) " +
+            "VALUES (?, ?, ?, ?, ?, ?, 'New Lead', '{}'::jsonb, '[]'::jsonb, ?, NOW(), NOW()) RETURNING id",
+            Long.class,
+            safeName,
+            safePhone,
+            sanitize(request.email()),
+            sanitize(request.targetDegree()),
+            sanitize(request.university()),
+            safeSource,
+            counsellorId
+        );
         return ResponseEntity.ok(Map.of(
             "ok", true,
-            "id", id,
+            "id", newId != null ? newId : 0L,
             "createdBy", callerId,
-            "name", saved.name(),
-            "phone", saved.phone()
+            "assignedCounsellorId", counsellorId != null ? String.valueOf(counsellorId) : "",
+            "name", safeName,
+            "phone", safePhone
         ));
     }
 
@@ -208,9 +174,6 @@ public class LeadController {
         @AuthenticationPrincipal Jwt jwt,
         Authentication authentication
     ) {
-        if (jdbcTemplate == null) {
-            return ResponseEntity.status(HttpStatus.NOT_IMPLEMENTED).build();
-        }
         List<LeadRecord> rows = jdbcTemplate.query(
             "SELECT id, name, phone, counsellor_id FROM public.crm_leads WHERE id = ?",
             LeadController::mapRow,
@@ -220,7 +183,7 @@ public class LeadController {
             return ResponseEntity.notFound().build();
         }
         if (!isAdmin(authentication)) {
-            Long counsellorId = resolveCounsellorId(jwt);
+            Long counsellorId = resolveActiveCounsellorId(jwt);
             if (counsellorId == null || !String.valueOf(counsellorId).equals(rows.get(0).assignedCounsellorId())) {
                 return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
             }
@@ -239,21 +202,13 @@ public class LeadController {
         return ResponseEntity.ok(Map.of("ok", true, "id", id));
     }
 
-    /** Package-private helper for unit tests to seed unassigned or other-counsellor leads. */
-    LeadRecord seedLeadForTest(String name, String phone, String assignedCounsellorId) {
-        long id = testIdSeq.getAndIncrement();
-        LeadRecord record = new LeadRecord(id, name, phone, assignedCounsellorId, "system");
-        testLeads.put(id, record);
-        return record;
-    }
-
-    private Long resolveCounsellorId(Jwt jwt) {
+    private Long resolveActiveCounsellorId(Jwt jwt) {
         String email = jwt.getClaimAsString("email");
-        if (email == null || email.isBlank() || jdbcTemplate == null) {
+        if (email == null || email.isBlank()) {
             return null;
         }
         List<Long> ids = jdbcTemplate.queryForList(
-            "SELECT id FROM public.counsellors WHERE lower(email) = lower(trim(?))",
+            "SELECT id FROM public.counsellors WHERE lower(email) = lower(trim(?)) AND status = 'Active'",
             Long.class,
             email
         );
@@ -280,6 +235,6 @@ public class LeadController {
     private static String sanitize(String value) {
         if (value == null) return "";
         String trimmed = value.trim();
-        return trimmed.matches("^[=+\\-@\\t\\r].*") ? "'" + trimmed : trimmed;
+        return trimmed.matches("^[\\s]*[=+\\-@\\t\\r\\n].*") ? "'" + trimmed : trimmed;
     }
 }

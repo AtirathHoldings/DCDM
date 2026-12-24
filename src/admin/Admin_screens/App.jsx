@@ -119,14 +119,12 @@ export default function App() {
       if (!active || document.prerendering || isSessionInvalidatedForTab()) return;
       const role = session?.user?.app_metadata?.role ?? null;
       if (session?.user && role && ALLOWED_ROLES.includes(role)) {
-        const isPrivileged = ['Super Admin', 'Admin', 'SUPER_ADMIN', 'ADMIN'].includes(role);
-        if (isPrivileged) {
-          const { data: aalData } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-          if (aalData?.currentLevel !== 'aal2') {
-            setAuthed(false);
-            clearTabSessionActive();
-            return;
-          }
+        // Task 7: Enforce AAL2 MFA for ALL 4 team roles
+        const { data: aalData } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+        if (aalData?.currentLevel !== 'aal2') {
+          setAuthed(false);
+          clearTabSessionActive();
+          return;
         }
         const u = session.user;
         const name =
@@ -720,44 +718,94 @@ export default function App() {
     if (isSupabaseConfigured) upsertTeamMemberDb(newMember).catch(() => {});
   };
 
-  const handleToggleTeamMemberActive = (id) => {
-    const target = teamMembers.find((m) => m.id === id);
-    if (!target) return;
-    const nextActive = !target.active;
-    const updatedMember = { ...target, active: nextActive };
-    setTeamMembers((prev) => prev.map((m) => (m.id === id ? updatedMember : m)));
-    if (isSupabaseConfigured) upsertTeamMemberDb(updatedMember).catch(() => {});
-    setCounsellors((prev) =>
-      prev.map((c) =>
-        c.name.toLowerCase() === target.name.toLowerCase() ||
-        c.email.toLowerCase() === target.email.toLowerCase()
-          ? { ...c, status: nextActive ? 'Active' : 'Paused' }
-          : c
-      )
-    );
+  const handleToggleTeamMemberActive = async (id, emailHint) => {
+    const target =
+      teamMembers.find((m) => m.id === id) ||
+      (emailHint ? teamMembers.find((m) => m.email?.toLowerCase() === emailHint.toLowerCase()) : null);
+    const targetEmail = target?.email || emailHint || '';
+    if (!targetEmail) return { error: 'Unable to resolve target team member.' };
+    const nextActive = target ? !target.active : false;
+    if (isSupabaseConfigured && supabase) {
+      const { data, error } = await supabase.functions.invoke('manage-team-member', {
+        body: {
+          targetAuthUserId: /^[0-9a-f-]{36}$/i.test(String(id)) ? id : undefined,
+          targetEmail,
+          action: 'set_active',
+          active: nextActive,
+        },
+      });
+      if (error || data?.error) {
+        let msg = data?.error || error?.message || 'Failed to update account status.';
+        if (error?.context && typeof error.context.json === 'function') {
+          try {
+            const errBody = await error.context.json();
+            if (errBody?.error) msg = errBody.error;
+          } catch { /* ignore */ }
+        }
+        return { error: msg };
+      }
+    }
+    if (target) {
+      const updatedMember = { ...target, active: nextActive };
+      setTeamMembers((prev) => prev.map((m) => (m.id === target.id ? updatedMember : m)));
+      setCounsellors((prev) =>
+        prev.map((c) =>
+          c.name.toLowerCase() === target.name.toLowerCase() ||
+          c.email.toLowerCase() === target.email.toLowerCase()
+            ? { ...c, status: nextActive ? 'Active' : 'Paused' }
+            : c
+        )
+      );
+    }
+    return { ok: true, active: nextActive };
   };
 
-  const handleChangeTeamMemberRole = (id, role) => {
-    const target = teamMembers.find((m) => m.id === id);
-    if (!target) return;
-    const updatedMember = { ...target, role };
-    setTeamMembers((prev) => prev.map((m) => (m.id === id ? updatedMember : m)));
-    if (isSupabaseConfigured) upsertTeamMemberDb(updatedMember).catch(() => {});
-    if (role === 'Counsellor') {
-      setCounsellors((prev) => {
-        const exists = prev.some(
-          (c) =>
-            c.name.toLowerCase() === target.name.toLowerCase() ||
-            c.email.toLowerCase() === target.email.toLowerCase()
-        );
-        return exists ? prev : [buildCounsellorSeedFromMember(target, prev.length), ...prev];
+  const handleChangeTeamMemberRole = async (id, role, emailHint) => {
+    const target =
+      teamMembers.find((m) => m.id === id) ||
+      (emailHint ? teamMembers.find((m) => m.email?.toLowerCase() === emailHint.toLowerCase()) : null);
+    const targetEmail = target?.email || emailHint || '';
+    if (!targetEmail) return { error: 'Unable to resolve target team member.' };
+    if (isSupabaseConfigured && supabase) {
+      const { data, error } = await supabase.functions.invoke('manage-team-member', {
+        body: {
+          targetAuthUserId: /^[0-9a-f-]{36}$/i.test(String(id)) ? id : undefined,
+          targetEmail,
+          action: 'set_role',
+          role,
+        },
       });
+      if (error || data?.error) {
+        let msg = data?.error || error?.message || 'Failed to update role.';
+        if (error?.context && typeof error.context.json === 'function') {
+          try {
+            const errBody = await error.context.json();
+            if (errBody?.error) msg = errBody.error;
+          } catch { /* ignore */ }
+        }
+        return { error: msg };
+      }
     }
+    if (target) {
+      const updatedMember = { ...target, role };
+      setTeamMembers((prev) => prev.map((m) => (m.id === target.id ? updatedMember : m)));
+      if (role === 'Counsellor') {
+        setCounsellors((prev) => {
+          const exists = prev.some(
+            (c) =>
+              c.name.toLowerCase() === target.name.toLowerCase() ||
+              c.email.toLowerCase() === target.email.toLowerCase()
+          );
+          return exists ? prev : [buildCounsellorSeedFromMember(target, prev.length), ...prev];
+        });
+      }
+    }
+    return { ok: true, role };
   };
 
   const handleAddTeamMember = (member) => {
+    // create-admin-user Edge Function already inserts into public.team_members atomically
     setTeamMembers((prev) => [...prev, member]);
-    if (isSupabaseConfigured) upsertTeamMemberDb(member).catch(() => {});
     if (member.role === 'Counsellor') {
       setCounsellors((prev) => {
         const exists = prev.some(
@@ -805,7 +853,7 @@ export default function App() {
           />
         );
       case 'content':
-        return <ContentManagement />;
+        return <ContentManagement userRole={sessionUser?.role} />;
       case 'enquiries':
         return (
           <StudentEnquiries
@@ -870,6 +918,7 @@ export default function App() {
             members={teamMembers}
             universities={universities}
             userRole={sessionUser?.role}
+            currentUserEmail={sessionUser?.email}
             onToggleMemberActive={handleToggleTeamMemberActive}
             onChangeMemberRole={handleChangeTeamMemberRole}
             onAddMember={handleAddTeamMember}

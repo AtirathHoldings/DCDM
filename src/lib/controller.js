@@ -1,6 +1,7 @@
 import img_digital_marketing from '../assets/digital_marketing.jpg';
 
-const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+import { esc, safeUrl } from './sanitize.js';
+import { mountTurnstile } from './turnstile.js';
 import img_content_creation from '../assets/content_creation.jpg';
 import img_warehouse_logistics from '../assets/warehouse_logistics.jpg';
 import img_supply_chain from '../assets/supply_chain.jpg';
@@ -363,7 +364,7 @@ export function mountAppController({ onNavigate } = {}) {
     if (!k) return scene(p, s, stVal, t);
     const G = GR[c];
     const title = t || s || p || 'Online degrees';
-    return `<div class="spp" role="img" aria-label="${title}${stVal ? `, ${stVal}` : ''}" style="background:linear-gradient(135deg,${G[0]},${G[1]})"><div class="spt"><svg class="sps" viewBox="430 190 190 110" preserveAspectRatio="xMaxYMax meet" aria-hidden="true"><g fill="#fff" opacity=".2">${sky(stVal)}</g></svg><div class="spx"><b>${title}</b><span>${stVal ? `${stVal} \u00b7 ` : ''}UGC-DEB approved online degrees</span></div></div><img class="${k.indexOf('n_') === 0 ? 'sq' : ''}" src="${IMG[k]}" alt="${ALT[k]}"></div>`;
+    return `<div class="spp" role="img" aria-label="${esc(title)}${stVal ? `, ${esc(stVal)}` : ''}" style="background:linear-gradient(135deg,${esc(G[0])},${esc(G[1])})"><div class="spt"><svg class="sps" viewBox="430 190 190 110" preserveAspectRatio="xMaxYMax meet" aria-hidden="true"><g fill="#fff" opacity=".2">${sky(stVal)}</g></svg><div class="spx"><b>${esc(title)}</b><span>${stVal ? `${esc(stVal)} \u00b7 ` : ''}UGC-DEB approved online degrees</span></div></div><img class="${k.indexOf('n_') === 0 ? 'sq' : ''}" src="${esc(safeUrl(IMG[k], ''))}" alt="${esc(ALT[k])}"></div>`;
   }
 
   function heroPh() {
@@ -411,7 +412,7 @@ export function mountAppController({ onNavigate } = {}) {
   }
   function mpill(u, p) {
     const m = modeOf(u, p);
-    return m === 'Online' ? '<span class="mdp on">Online</span>' : `<span class="mdp di">${m}</span>`;
+    return m === 'Online' ? '<span class="mdp on">Online</span>' : `<span class="mdp di">${esc(m)}</span>`;
   }
   function hostOf(x) {
     try {
@@ -424,7 +425,8 @@ export function mountAppController({ onNavigate } = {}) {
     if (!p || !u.fn || u.fn[p] == null) return '';
     const s = u.src && u.src[p];
     const d = u.vd && u.vd[p];
-    return `Source: ${s ? `<a href="#" class="srcg" data-n="${encodeURIComponent(u.n)}" data-p="${p}" data-s="${encodeURIComponent(s)}" title="Opens the university page after a quick enquiry">${hostOf(s)}</a>` : 'not recorded yet'}${d ? ` · checked ${fd(d)}` : ''}`;
+    const cleanSrc = s ? safeUrl(s, '') : '';
+    return `Source: ${cleanSrc ? `<a href="#" class="srcg" data-n="${esc(encodeURIComponent(u.n))}" data-p="${esc(p)}" data-s="${esc(encodeURIComponent(cleanSrc))}" title="Opens the university page after a quick enquiry">${esc(hostOf(cleanSrc))}</a>` : 'not recorded yet'}${d ? ` · checked ${esc(fd(d))}` : ''}`;
   }
   function mblock(u) {
     const p = fpg(u) || (sel !== 'All' ? sel : u.p[0]);
@@ -450,10 +452,10 @@ export function mountAppController({ onNavigate } = {}) {
   if ($('prog')) {
     $('prog').innerHTML = P.map(
       (x) =>
-        `<a class="pc" href="/universities?prog=${x[0]}"><svg viewBox="0 0 48 48"><rect width="48" height="48" rx="12" fill="${x[3]}"/><path d="M6 20l18-8 18 8-18 8z" fill="#f5a524"/><path d="M14 25v8c0 4 20 4 20 0v-8l-10 4z" fill="#fff"/></svg><h3>${x[0]}</h3><b>${x[1]}</b><small>${((s) => {
+        `<a class="pc" href="/universities?prog=${esc(encodeURIComponent(x[0]))}"><svg viewBox="0 0 48 48"><rect width="48" height="48" rx="12" fill="${esc(x[3])}"/><path d="M6 20l18-8 18 8-18 8z" fill="#f5a524"/><path d="M14 25v8c0 4 20 4 20 0v-8l-10 4z" fill="#fff"/></svg><h3>${esc(x[0])}</h3><b>${esc(x[1])}</b><small>${esc(((s) => {
           const a = s.split(', ');
           return a.length > 3 ? `${a.slice(0, 3).join(', ')} & more` : s;
-        })(x[2])}</small></a>`
+        })(x[2]))}</small></a>`
     ).join('');
   }
 
@@ -463,7 +465,7 @@ export function mountAppController({ onNavigate } = {}) {
   let selUni = () => null;
   if ($('chips') && $('tiles')) {
     const cn = ['All'].concat(P.map((x) => x[0]));
-    $('chips').innerHTML = cn.map((c) => `<button class="chip" aria-pressed="${c === 'All'}" data-c="${c}">${c}</button>`).join('');
+    $('chips').innerHTML = cn.map((c) => `<button class="chip" aria-pressed="${c === 'All'}" data-c="${esc(c)}">${esc(c)}</button>`).join('');
     $('chips').onclick = function (e) {
       const c = e.target.dataset.c;
       if (!c) return;
@@ -483,7 +485,18 @@ export function mountAppController({ onNavigate } = {}) {
         .sort();
       if (st && sts.indexOf(st) === -1) st = '';
       const selEl = $('st');
-      selEl.innerHTML = `<option value="">All states</option>${sts.map((s) => `<option>${s}</option>`).join('')}`;
+      const allStOpt = document.createElement('option');
+      allStOpt.value = '';
+      allStOpt.textContent = 'All states';
+      selEl.replaceChildren(
+        allStOpt,
+        ...sts.map((s) => {
+          const opt = document.createElement('option');
+          opt.value = s;
+          opt.textContent = s;
+          return opt;
+        })
+      );
       selEl.value = st;
       let w = selEl.parentNode;
       if (!w || !w.classList || !w.classList.contains('st-dd')) {
@@ -623,36 +636,43 @@ export function mountAppController({ onNavigate } = {}) {
     fillSp = () => {
       const e = $('sps');
       const u = selUni();
-      let o = '<option value="">All specialisations</option>';
+      const opts = [];
+      const mkOpt = (value, text) => {
+        const opt = document.createElement('option');
+        opt.value = value;
+        opt.textContent = text;
+        return opt;
+      };
+      opts.push(mkOpt('', 'All specialisations'));
       let n = 0;
       if (u) {
         if (sel === 'All') {
           u.p.forEach((p) => {
             ((u.sp && u.sp[p]) || []).forEach((s) => {
-              o += `<option value="${p}|${s}">${s} (${p})</option>`;
+              opts.push(mkOpt(`${p}|${s}`, `${s} (${p})`));
               n++;
             });
           });
         } else {
           ((u.sp && u.sp[sel]) || []).forEach((s) => {
-            o += `<option value="${s}">${s}</option>`;
+            opts.push(mkOpt(s, s));
             n++;
           });
         }
         if (!n) {
           e.style.display = 'none';
-          e.innerHTML = '';
+          e.replaceChildren();
           syncSps();
           return;
         }
-        e.innerHTML = o;
+        e.replaceChildren(...opts);
         e.style.display = 'inline-block';
         syncSps();
         return;
       }
       if (sel === 'All') {
         e.style.display = 'none';
-        e.innerHTML = '';
+        e.replaceChildren();
         syncSps();
         return;
       }
@@ -670,7 +690,10 @@ export function mountAppController({ onNavigate } = {}) {
           })()
         : SPL(sel);
       if (spv && !spList.some((x) => x[0] === spv)) spv = '';
-      e.innerHTML = o + spList.map((x) => `<option value="${x[0]}">${x[0]} (${x[1]})</option>`).join('');
+      e.replaceChildren(
+        ...opts,
+        ...spList.map((x) => mkOpt(x[0], `${x[0]} (${x[1]})`))
+      );
       e.value = spv;
       e.style.display = 'inline-block';
       syncSps();
@@ -703,14 +726,14 @@ export function mountAppController({ onNavigate } = {}) {
         ? L.slice(0, shown)
             .map((u) => {
               const k = cols[U.indexOf(u) % cols.length];
-              return `<div class="tile"><div class="cover" style="background:linear-gradient(135deg,${k},#1b1f4b)"><span class="uni-crest" aria-hidden="true">${UNI_LOGOS[u.n] ? `<img class="uni-logo-img" src="${esc(UNI_LOGOS[u.n])}" alt="" loading="lazy" />` : esc(mono(u.n))}</span>${u.naac ? `<span class="nb naac-b">NAAC ${esc(u.naac.split(/[\s(]/)[0])}</span>` : ''}${u.nirf && /\d/.test(u.nirf) ? `<span class="nb">NIRF ${esc(u.nirf.replace(/^Band\s+/i, ''))}</span>` : ''}</div><div class="tb"><h3>${esc(u.n)}</h3><div class="meta">${esc(u.s)} · ${esc(u.t)} university</div><div class="tags">${u.p.slice(0, 5).map((x) => `<i>${esc(x)}</i>`).join('')}</div><div class="meta">${esc(u.c)} approved programmes (UGC-DEB 2026–27 list)</div><div class="meta">${mblock(u)}</div>${plab(u)}${(() => {
+              return `<div class="tile"><div class="cover" style="background:linear-gradient(135deg,${k},#1b1f4b)"><span class="uni-crest" aria-hidden="true">${UNI_LOGOS[u.n] ? `<img class="uni-logo-img" src="${esc(safeUrl(UNI_LOGOS[u.n], ''))}" alt="" loading="lazy" />` : esc(mono(u.n))}</span>${u.naac ? `<span class="nb naac-b">NAAC ${esc(u.naac.split(/[\s(]/)[0])}</span>` : ''}${u.nirf && /\d/.test(u.nirf) ? `<span class="nb">NIRF ${esc(u.nirf.replace(/^Band\s+/i, ''))}</span>` : ''}</div><div class="tb"><h3>${esc(u.n)}</h3><div class="meta">${esc(u.s)} · ${esc(u.t)} university</div><div class="tags">${u.p.slice(0, 5).map((x) => `<i>${esc(x)}</i>`).join('')}</div><div class="meta">${esc(u.c)} approved programmes (UGC-DEB 2026–27 list)</div><div class="meta">${mblock(u)}</div>${plab(u)}${(() => {
                 const f = fv(u);
                 return f != null
-                  ? `<div class="meta fee"><b>Total fee:</b> ₹${f.toLocaleString('en-IN')}${sel === 'All' ? ` (lowest listed, ${fpg(u)})` : ' (list price)'}</div><div class="meta srcl">${srcl(u, fpg(u))}</div>`
+                  ? `<div class="meta fee"><b>Total fee:</b> ₹${f.toLocaleString('en-IN')}${sel === 'All' ? ` (lowest listed, ${esc(fpg(u))})` : ' (list price)'}</div><div class="meta srcl">${srcl(u, fpg(u))}</div>`
                   : isGov(u)
                     ? '<div class="meta na">Fee: see the university\'s official page</div>'
                     : '<div class="meta na">Fee: ask counsellor</div>';
-              })()}${sel !== 'All' && u.sp && u.sp[sel] ? `<div class="meta"><b>Specialisations:</b> ${esc(u.sp[sel].slice(0, 4).join(', '))}${u.sp[sel].length > 4 ? ` +${u.sp[sel].length - 4} more` : ''}</div>` : ''}<button type="button" class="btn gfd" data-n="${encodeURIComponent(u.n)}">Get fees &amp; details</button></div></div>`;
+              })()}${sel !== 'All' && u.sp && u.sp[sel] ? `<div class="meta"><b>Specialisations:</b> ${esc(u.sp[sel].slice(0, 4).join(', '))}${u.sp[sel].length > 4 ? ` +${u.sp[sel].length - 4} more` : ''}</div>` : ''}<button type="button" class="btn gfd" data-n="${esc(encodeURIComponent(u.n))}">Get fees &amp; details</button></div></div>`;
             })
             .join('')
         : '<p>No match. Try another filter.</p>';
@@ -908,7 +931,14 @@ export function mountAppController({ onNavigate } = {}) {
       const u = curU();
       const c = $('s2').value;
       const L = P.filter((x) => !u || u.p.indexOf(x[0]) > -1).map((x) => x[0]);
-      $('s2').innerHTML = L.map((x) => `<option>${x}</option>`).join('');
+      $('s2').replaceChildren(
+        ...L.map((x) => {
+          const opt = document.createElement('option');
+          opt.value = x;
+          opt.textContent = x;
+          return opt;
+        })
+      );
       $('s2').value = L.indexOf(c) > -1 ? c : L[0] || '';
     };
     fillS = () => {
@@ -916,7 +946,18 @@ export function mountAppController({ onNavigate } = {}) {
       const g = $('s2').value;
       const c = $('s3').value;
       const L = u ? ((u.sp && u.sp[g]) || []).map((s) => [s, 0]) : SPL(g);
-      $('s3').innerHTML = `<option value="">All specialisations</option>${L.map((x) => `<option value="${x[0]}">${x[0]}${x[1] ? ` (${x[1]})` : ''}</option>`).join('')}`;
+      const first = document.createElement('option');
+      first.value = '';
+      first.textContent = 'All specialisations';
+      $('s3').replaceChildren(
+        first,
+        ...L.map((x) => {
+          const opt = document.createElement('option');
+          opt.value = x[0];
+          opt.textContent = `${x[0]}${x[1] ? ` (${x[1]})` : ''}`;
+          return opt;
+        })
+      );
       $('s3').value = L.some((x) => x[0] === c) ? c : '';
     };
     fill = () => {
@@ -924,15 +965,29 @@ export function mountAppController({ onNavigate } = {}) {
       const sS = $('s3').value;
       const a = $('s0').value;
       const b = $('s1').value;
-      const h = `<option value="">Select university</option>${U.map((u, i) => (has(u, g, sS) ? `<option value="${i}">${esc(u.n)}</option>` : '')).join('')}`;
-      const h1 = `<option value="">Select university</option>${U.map((u, i) => (has(u, g, sS) && String(i) !== a ? `<option value="${i}">${esc(u.n)}</option>` : '')).join('')}`;
-      $('s0').innerHTML = h;
-      $('s1').innerHTML = h1;
+      const buildUniOpts = (excludeVal) => {
+        const list = [];
+        const def = document.createElement('option');
+        def.value = '';
+        def.textContent = 'Select university';
+        list.push(def);
+        U.forEach((u, i) => {
+          if (has(u, g, sS) && (excludeVal == null || String(i) !== excludeVal)) {
+            const opt = document.createElement('option');
+            opt.value = String(i);
+            opt.textContent = u.n;
+            list.push(opt);
+          }
+        });
+        return list;
+      };
+      $('s0').replaceChildren(...buildUniOpts(null));
+      $('s1').replaceChildren(...buildUniOpts(a));
       const ok = U.map((u, i) => (has(u, g, sS) ? i : -1)).filter((i) => i > -1);
       $('s0').value = a !== '' && ok.indexOf(+a) > -1 ? a : '';
       $('s1').value = b !== '' && b !== a && ok.indexOf(+b) > -1 ? b : '';
     };
-    const v = (x) => (x ? x : '<span class="na">Ask counsellor</span>');
+    const v = (x) => (x ? esc(x) : '<span class="na">Ask counsellor</span>');
     cmp = () => {
       const g = $('s2').value;
       const pr = P.filter((x) => x[0] === g)[0] || P[0];
@@ -957,15 +1012,15 @@ export function mountAppController({ onNavigate } = {}) {
       }
       const rows = [
         ['University', (u) => `<b>${esc(u.n)}</b>`],
-        ['Programme', () => `${g} (${pr[1]})`],
-        ['State', (u) => u.s],
-        ['Type', (u) => u.t],
-        ['Approved online programmes', (u) => u.c],
-        ['Specialisations offered', (u) => { const a = u.sp && u.sp[g]; return a ? a.join(', ') : '<span class="na">Ask counsellor</span>'; }],
-        ['All programmes', (u) => u.p.join(', ')],
+        ['Programme', () => `${esc(g)} (${esc(pr[1])})`],
+        ['State', (u) => esc(u.s)],
+        ['Type', (u) => esc(u.t)],
+        ['Approved online programmes', (u) => esc(u.c)],
+        ['Specialisations offered', (u) => { const a = u.sp && u.sp[g]; return a ? esc(a.join(', ')) : '<span class="na">Ask counsellor</span>'; }],
+        ['All programmes', (u) => esc(u.p.join(', '))],
         ['NAAC grade', (u) => v(u.naac)],
-        ['NIRF 2025 rank (University)', (u) => (u.nirf || 'Not in the top 200') + (best === u ? ' <span class="bdg">Higher ranked</span>' : '')],
-        ['NIRF 2025 rank (Overall)', (u) => (u.nirfo ? (u.nirfo.charAt(0) === '#' ? `${u.nirfo} of 100` : u.nirfo) : 'Not in the top 200')],
+        ['NIRF 2025 rank (University)', (u) => esc(u.nirf || 'Not in the top 200') + (best === u ? ' <span class="bdg">Higher ranked</span>' : '')],
+        ['NIRF 2025 rank (Overall)', (u) => esc(u.nirfo ? (u.nirfo.charAt(0) === '#' ? `${u.nirfo} of 100` : u.nirfo) : 'Not in the top 200')],
         ['Fee structure', (u) => v(u.fees && u.fees[g])],
         ['Eligibility', (u) => v(u.elig && u.elig[g])],
         ['Mode of study', (u) => mpill(u, g) + (u.ad && u.ad[g] ? ' <span class="mdp aw">Admission unconfirmed</span>' : '')],
@@ -1048,14 +1103,35 @@ export function mountAppController({ onNavigate } = {}) {
   }
 
   /* ===== Contact Form (only on /contact) ===== */
+  let contactCaptcha = null;
+  let popupCaptcha = null;
+  let quizCaptcha = null;
+  let reviewCaptcha = null;
   if ($('g') && $('go')) {
+    contactCaptcha = mountTurnstile($('cf-ts-contact'));
     $('g').onchange = function () {
       const L = SPL(this.value).slice(0, 14);
-      $('sq').innerHTML = this.value
-        ? `<option value="">Select specialisation</option>${L.map((x) => `<option>${x[0]}</option>`).join('')}<option>Not sure - need guidance</option>`
-        : '<option value="">Select programme first</option>';
+      const sq = $('sq');
+      if (!this.value) {
+        const opt = document.createElement('option');
+        opt.value = '';
+        opt.textContent = 'Select programme first';
+        sq.replaceChildren(opt);
+        return;
+      }
+      const mk = (val, text) => {
+        const o = document.createElement('option');
+        o.value = val;
+        o.textContent = text;
+        return o;
+      };
+      sq.replaceChildren(
+        mk('', 'Select specialisation'),
+        ...L.map((x) => mk(x[0], x[0])),
+        mk('Not sure - need guidance', 'Not sure - need guidance')
+      );
     };
-    $('go').onclick = () => {
+    $('go').onclick = async () => {
       const n = $('n').value.trim();
       const p = $('p').value.trim();
       const e = $('e').value.trim();
@@ -1082,14 +1158,37 @@ export function mountAppController({ onNavigate } = {}) {
         $('msg').textContent = 'Select a preferred specialisation.';
         return;
       }
-      if (window.dcSend) {
-        window.dcSend({ source: 'contact-form', name: n, phone: p, email: e, qualification: ql, programme: g, specialisation: sq, consent: false, consent_text: 'no tick box on this form' });
+      const capStatus = contactCaptcha ? contactCaptcha.getStatus() : { token: '', expired: false, errored: false, ready: false };
+      if (isSupabaseConfigured && !capStatus.ready) {
+        $('msg').textContent = capStatus.expired
+          ? 'Verification expired. Please complete the check again.'
+          : capStatus.errored
+            ? 'Verification failed. Please retry the check.'
+            : contactCaptcha?.configured
+              ? 'Please complete the bot verification check.'
+              : 'Bot verification is not configured on this environment.';
+        return;
       }
-      $('msg').textContent = 'Opening WhatsApp to confirm your request.';
-      window.open(
-        `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(`Hi, I'm ${n} (${p}, ${e}). Highest qualification: ${ql}. I want counselling for ${g} (${sq}) online.`)}`,
-        '_blank'
-      );
+      const hpVal = $('cf-hp-contact') ? $('cf-hp-contact').value : '';
+      const btn = $('go');
+      btn.disabled = true;
+      $('msg').textContent = 'Submitting your request...';
+      try {
+        if (window.dcSend) {
+          await window.dcSend({ source: 'contact-form', name: n, phone: p, email: e, qualification: ql, programme: g, specialisation: sq, consent: false, consent_text: 'no tick box on this form', captchaToken: capStatus.token, website: hpVal });
+        }
+        contactCaptcha?.reset();
+        $('msg').textContent = 'Request received! Opening WhatsApp to confirm your request.';
+        window.open(
+          `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(`Hi, I'm ${n} (${p}, ${e}). Highest qualification: ${ql}. I want counselling for ${g} (${sq}) online.`)}`,
+          '_blank'
+        );
+      } catch (err) {
+        contactCaptcha?.reset();
+        $('msg').textContent = err?.message || 'Unable to submit right now. Please try again.';
+      } finally {
+        btn.disabled = false;
+      }
     };
   }
 
@@ -1121,10 +1220,28 @@ export function mountAppController({ onNavigate } = {}) {
     const dd = $('pxd');
     const ss = $('pxs');
     const BL = ['Fresher to 2 years', '2 to 5 years', '5 to 8 years', '8 to 12 years', '12+ years'];
-    dd.innerHTML = P.map((p) => `<option>${p[0]}</option>`).join('');
+    dd.replaceChildren(
+      ...P.map((p) => {
+        const o = document.createElement('option');
+        o.value = p[0];
+        o.textContent = p[0];
+        return o;
+      })
+    );
     const fillExpS = () => {
       const L = SPL(dd.value).slice(0, 16);
-      ss.innerHTML = `<option value="">Any or general</option>${L.map((a) => `<option>${a[0]}</option>`).join('')}`;
+      const def = document.createElement('option');
+      def.value = '';
+      def.textContent = 'Any or general';
+      ss.replaceChildren(
+        def,
+        ...L.map((a) => {
+          const o = document.createElement('option');
+          o.value = a[0];
+          o.textContent = a[0];
+          return o;
+        })
+      );
     };
     const pay = (t) => {
       let s = '<div class="pay"><b>Pay reality:</b> ';
@@ -1140,8 +1257,8 @@ export function mountAppController({ onNavigate } = {}) {
       const ro = TK[t][x];
       $('pxbn').innerHTML = banner(d, sp, '');
       const note = UG[d] && x === 0 ? '<p>With a bachelor\u2019s degree you will usually start at junior or associate level. Many people add a master\u2019s later for manager-track roles.</p>' : UG[d] && x >= 2 ? '<p>Check whether the roles you want ask for a master\u2019s degree.</p>' : '';
-      const lad = `<div class="lad">${TK[t].map((r, k) => `<button type="button" class="ls${k === x ? ' on' : ''}" data-l="${k}"><small>${BL[k]}</small><b>${r[0]}</b></button>`).join('')}</div>`;
-      $('pxr').innerHTML = `<div class="pxh2"><div><h4>${d}${sp ? ` \u00b7 ${sp}` : ''}</h4><span>${TN[t]}</span></div><span class="pill">${BL[x]}</span></div><div class="pxbd"><b class="pxk">Career ladder <em>(tap a stage)</em></b>${lad}<b class="pxk">Typical roles at this stage</b><div class="rl">${ro.map((r) => `<span>${r}</span>`).join('')}</div><div class="pxi"><div class="pxc"><b>What this stage looks like</b><p>${ST[x]}</p></div><div class="pxc"><b>How the degree and university help</b><p>${HP[x]}</p></div></div>${note}${pay(t)}<div class="pxa"><button type="button" class="btn" id="pxc">Compare universities for ${d}</button><button type="button" class="btn o" id="pxt">Talk to a counsellor</button></div></div>`;
+      const lad = `<div class="lad">${TK[t].map((r, k) => `<button type="button" class="ls${k === x ? ' on' : ''}" data-l="${k}"><small>${esc(BL[k])}</small><b>${esc(r[0])}</b></button>`).join('')}</div>`;
+      $('pxr').innerHTML = `<div class="pxh2"><div><h4>${esc(d)}${sp ? ` \u00b7 ${esc(sp)}` : ''}</h4><span>${esc(TN[t])}</span></div><span class="pill">${esc(BL[x])}</span></div><div class="pxbd"><b class="pxk">Career ladder <em>(tap a stage)</em></b>${lad}<b class="pxk">Typical roles at this stage</b><div class="rl">${ro.map((r) => `<span>${esc(r)}</span>`).join('')}</div><div class="pxi"><div class="pxc"><b>What this stage looks like</b><p>${esc(ST[x])}</p></div><div class="pxc"><b>How the degree and university help</b><p>${esc(HP[x])}</p></div></div>${note}${pay(t)}<div class="pxa"><button type="button" class="btn" id="pxc">Compare universities for ${esc(d)}</button><button type="button" class="btn o" id="pxt">Talk to a counsellor</button></div></div>`;
       $('pxc').onclick = () => nav(`/compare?p=${encodeURIComponent(d)}`);
       $('pxt').onclick = () => nav(`/contact?g=${encodeURIComponent(d)}`);
       [].forEach.call(document.querySelectorAll('#pxr .ls'), (b) => {
@@ -1943,9 +2060,24 @@ export function mountAppController({ onNavigate } = {}) {
       }
       const pr = gEl.value;
       const u = ctx && ctx.uni ? U.filter((x) => x.n === ctx.uni)[0] : null;
-      if (!pr) { sp.innerHTML = '<option value="">Select programme first</option>'; return; }
+      if (!pr) {
+        const def = document.createElement('option');
+        def.value = '';
+        def.textContent = 'Select programme first';
+        sp.replaceChildren(def);
+        return;
+      }
       const list = (u ? (u.sp && u.sp[pr]) || [] : SPL(pr).map((x) => x[0])).slice().sort((a, b) => a.localeCompare(b));
-      sp.innerHTML = `<option value="">Select specialisation</option>${list.length ? list.map((s) => `<option>${s}</option>`).join('') : '<option>General</option>'}`;
+      const mk = (val, text) => {
+        const o = document.createElement('option');
+        o.value = val;
+        o.textContent = text;
+        return o;
+      };
+      sp.replaceChildren(
+        mk('', 'Select specialisation'),
+        ...(list.length ? list.map((s) => mk(s, s)) : [mk('General', 'General')])
+      );
     };
     elAdd($('pqg'), 'change', fillPqSp);
 
@@ -1971,16 +2103,19 @@ export function mountAppController({ onNavigate } = {}) {
       $('pqd').hidden = true;
       m.hidden = false;
       document.body.style.overflow = 'hidden';
+      if (popupCaptcha) popupCaptcha.remove();
+      popupCaptcha = mountTurnstile($('cf-ts-popup'));
       setTimeout(() => $('pqn').focus(), 30);
     }
     const closeP = () => {
       m.hidden = true;
       document.body.style.overflow = '';
+      if (popupCaptcha) { popupCaptcha.remove(); popupCaptcha = null; }
       ctx = null;
       try { if (last && last.focus) last.focus(); } catch {}
       schedule();
     };
-    const submit = () => {
+    const submit = async () => {
       const n = $('pqn').value.trim();
       const p = $('pqp').value.trim();
       const e = $('pqe').value.trim();
@@ -1993,9 +2128,34 @@ export function mountAppController({ onNavigate } = {}) {
       if (!q) { msg.textContent = 'Select your highest educational qualification.'; return; }
       if (!pr) { msg.textContent = 'Select a programme.'; return; }
       if (!$('pqc2').checked) { msg.textContent = 'Please tick the box to agree to be contacted.'; return; }
+      const capStatus = popupCaptcha ? popupCaptcha.getStatus() : { token: '', expired: false, errored: false, ready: false };
+      if (isSupabaseConfigured && !capStatus.ready) {
+        msg.textContent = capStatus.expired
+          ? 'Verification expired. Please complete the check again.'
+          : capStatus.errored
+            ? 'Verification failed. Please retry the check.'
+            : popupCaptcha?.configured
+              ? 'Please complete the bot verification check.'
+              : 'Bot verification is not configured on this environment.';
+        return;
+      }
       const psp = $('pqsp') ? $('pqsp').value : '';
-      if (window.dcSend) {
-        window.dcSend({ source: ctx && ctx.src ? 'source-link' : 'popup', name: n, phone: p, email: e, qualification: q, programme: pr, specialisation: psp, university: (ctx && ctx.uni) || '', consent: true, consent_text: $('pqc2').parentElement.textContent.trim() });
+      const hpVal = $('cf-hp-popup') ? $('cf-hp-popup').value : '';
+      const goBtn = $('pqgo');
+      goBtn.disabled = true;
+      msg.textContent = 'Submitting...';
+      try {
+        if (window.dcSend) {
+          await window.dcSend({ source: ctx && ctx.src ? 'source-link' : 'popup', name: n, phone: p, email: e, qualification: q, programme: pr, specialisation: psp, university: (ctx && ctx.uni) || '', consent: true, consent_text: $('pqc2').parentElement.textContent.trim(), captchaToken: capStatus.token, website: hpVal });
+        }
+        popupCaptcha?.reset();
+      } catch (err) {
+        popupCaptcha?.reset();
+        msg.textContent = err?.message || 'Unable to submit right now. Please try again.';
+        goBtn.disabled = false;
+        return;
+      } finally {
+        goBtn.disabled = false;
       }
       msg.textContent = '';
       done = true;
@@ -2087,7 +2247,6 @@ export function mountAppController({ onNavigate } = {}) {
     let lead = null;
     const g = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } };
     const sv = (k, val) => { try { localStorage.setItem(k, JSON.stringify(val)); } catch {} };
-    const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36).toUpperCase(); };
     const stopT = () => { if (timer) { clearInterval(timer); timer = null; } };
     const amt = (s) => (s >= P80 ? 5000 : s >= P50 ? 2000 : 0);
@@ -2095,7 +2254,9 @@ export function mountAppController({ onNavigate } = {}) {
     const enquiry = () => {
       meta.textContent = '';
       tmEl.textContent = '';
-      body.innerHTML = '<h3>Enter your details to start the quiz</h3><p>Fill in this short enquiry form to start the DegreeChahiye scholarship quiz.</p><div class="qzst"><span>10 questions</span><span>15 minutes</span><span>50% = \u20b92,000</span><span>80% = \u20b95,000</span></div><p class="qzfine" style="margin:0 0 8px"><b>DegreeChahiye scholarship terms:</b> available only on selected universities, only if admission is taken through degreechahiye.com, one per student. Our counsellor will confirm which universities qualify.</p><div class="qzf"><label for="qzn2">Name *</label><input id="qzn2" autocomplete="name"><label for="qzp2">Phone *</label><input id="qzp2" type="tel" inputmode="numeric" autocomplete="tel"><label for="qze2">Email ID *</label><input id="qze2" type="email" autocomplete="email" placeholder="you@example.com"><label for="qzq2">Highest educational qualification *</label><select id="qzq2"><option value="">Select qualification</option><option>10th pass</option><option>12th pass</option><option>Diploma</option><option>Graduate (Bachelor&#39;s)</option><option>Post-graduate (Master&#39;s)</option><option>Doctorate</option></select><label for="qzg2">Programme you are interested in *</label><select id="qzg2"><option value="">Select programme</option><option>MBA</option><option>MCA</option><option>MSc</option><option>BBA</option><option>BCA</option><option>BCom</option><option>MCom</option><option>MA</option><option>BA</option><option>BSc</option></select><label class="pqk" style="margin-top:12px"><input type="checkbox" id="qzc2"> I agree to be contacted by a counsellor about my admission and the DegreeChahiye scholarship, and I accept its terms.</label><p class="pqm" id="qzem" role="alert" style="color:#e03e3e;font-weight:700;min-height:20px;margin:8px 0 0"></p></div><div class="qzn"><button type="button" class="btn o" id="qzcl">Not now</button><button type="button" class="btn big" id="qzlg">Submit and start the quiz</button></div>';
+      body.innerHTML = '<h3>Enter your details to start the quiz</h3><p>Fill in this short enquiry form to start the DegreeChahiye scholarship quiz.</p><div class="qzst"><span>10 questions</span><span>15 minutes</span><span>50% = \u20b92,000</span><span>80% = \u20b95,000</span></div><p class="qzfine" style="margin:0 0 8px"><b>DegreeChahiye scholarship terms:</b> available only on selected universities, only if admission is taken through degreechahiye.com, one per student. Our counsellor will confirm which universities qualify.</p><div class="qzf"><label for="qzn2">Name *</label><input id="qzn2" autocomplete="name"><label for="qzp2">Phone *</label><input id="qzp2" type="tel" inputmode="numeric" autocomplete="tel"><label for="qze2">Email ID *</label><input id="qze2" type="email" autocomplete="email" placeholder="you@example.com"><label for="qzq2">Highest educational qualification *</label><select id="qzq2"><option value="">Select qualification</option><option>10th pass</option><option>12th pass</option><option>Diploma</option><option>Graduate (Bachelor&#39;s)</option><option>Post-graduate (Master&#39;s)</option><option>Doctorate</option></select><label for="qzg2">Programme you are interested in *</label><select id="qzg2"><option value="">Select programme</option><option>MBA</option><option>MCA</option><option>MSc</option><option>BBA</option><option>BCA</option><option>BCom</option><option>MCom</option><option>MA</option><option>BA</option><option>BSc</option></select><div style="position:absolute;left:-9999px" aria-hidden="true"><label for="cf-hp-quiz">Website</label><input id="cf-hp-quiz" name="website" type="text" tabindex="-1" autocomplete="off"></div><div id="cf-ts-quiz"></div><label class="pqk" style="margin-top:12px"><input type="checkbox" id="qzc2"> I agree to be contacted by a counsellor about my admission and the DegreeChahiye scholarship, and I accept its terms.</label><p class="pqm" id="qzem" role="alert" style="color:#e03e3e;font-weight:700;min-height:20px;margin:8px 0 0"></p></div><div class="qzn"><button type="button" class="btn o" id="qzcl">Not now</button><button type="button" class="btn big" id="qzlg">Submit and start the quiz</button></div>';
+      if (quizCaptcha) quizCaptcha.remove();
+      quizCaptcha = mountTurnstile($('cf-ts-quiz'));
     };
     const intro = () => {
       meta.textContent = '';
@@ -2190,7 +2351,7 @@ export function mountAppController({ onNavigate } = {}) {
       tick(true);
       qview();
     };
-    const leadSubmit = () => {
+    const leadSubmit = async () => {
       const n = $('qzn2').value.trim();
       const p = $('qzp2').value.trim();
       const e = $('qze2').value.trim();
@@ -2203,8 +2364,32 @@ export function mountAppController({ onNavigate } = {}) {
       if (!q) { msg.textContent = 'Select your highest educational qualification.'; return; }
       if (!pr) { msg.textContent = 'Select a programme.'; return; }
       if (!$('qzc2').checked) { msg.textContent = 'Please tick the box to continue.'; return; }
-      if (window.dcSend) {
-        window.dcSend({ source: 'quiz', name: n, phone: p, email: e, qualification: q, programme: pr, consent: true, consent_text: $('qzc2').parentElement.textContent.trim() });
+      const capStatus = quizCaptcha ? quizCaptcha.getStatus() : { token: '', expired: false, errored: false, ready: false };
+      if (isSupabaseConfigured && !capStatus.ready) {
+        msg.textContent = capStatus.expired
+          ? 'Verification expired. Please complete the check again.'
+          : capStatus.errored
+            ? 'Verification failed. Please retry the check.'
+            : quizCaptcha?.configured
+              ? 'Please complete the bot verification check.'
+              : 'Bot verification is not configured on this environment.';
+        return;
+      }
+      const hpVal = $('cf-hp-quiz') ? $('cf-hp-quiz').value : '';
+      const qBtn = $('qzlg');
+      if (qBtn) qBtn.disabled = true;
+      msg.textContent = 'Submitting...';
+      try {
+        if (window.dcSend) {
+          await window.dcSend({ source: 'quiz', name: n, phone: p, email: e, qualification: q, programme: pr, consent: true, consent_text: $('qzc2').parentElement.textContent.trim(), captchaToken: capStatus.token, website: hpVal });
+        }
+        quizCaptcha?.remove();
+        quizCaptcha = null;
+      } catch (err) {
+        quizCaptcha?.reset();
+        msg.textContent = err?.message || 'Unable to submit right now. Please try again.';
+        if (qBtn) qBtn.disabled = false;
+        return;
       }
       lead = { n, p, e, q, g: pr };
       leadOK = true;
@@ -2355,53 +2540,57 @@ export function mountAppController({ onNavigate } = {}) {
   /* ===== Frontend Lead Storage ===== */
   const LEADS_STORAGE_KEY = 'dc_public_leads_v1';
 
-  window.dcSend = (d) => {
+  window.dcSend = async (d) => {
+    const payload = {
+      ...d,
+      page: window.location.pathname,
+      referrer: document.referrer || '',
+      createdAt: new Date().toISOString(),
+    };
     try {
-      const payload = {
-        ...d,
-        page: window.location.pathname,
-        referrer: document.referrer || '',
-        createdAt: new Date().toISOString(),
-      };
       const existing = JSON.parse(localStorage.getItem(LEADS_STORAGE_KEY) || '[]');
       const list = Array.isArray(existing) ? existing : [];
       list.unshift(payload);
       localStorage.setItem(LEADS_STORAGE_KEY, JSON.stringify(list.slice(0, 200)));
+    } catch {}
 
-      if (d && (d.name || d.phone || d.email)) {
-        const enqRecord = {
-          id: Date.now(),
-          student: d.name || 'Website Visitor',
-          phone: d.phone || '',
-          email: d.email || '',
-          timestamp: 'Just now',
-          course: d.programme || d.course || d.goal || 'Online Degree',
-          university: d.university || 'Shortlist Pending',
-          triggerField: d.source || d.kind || 'Counselling Request',
-          pageUrl: payload.page,
-          status: 'Unread',
-          source: /ask/i.test(String(d.source || '')) ? 'Ask counsellor' : 'Website Form',
-          counsellor: 'Unassigned',
-          question: d.message || d.notes || d.question || `Enquiry from ${payload.page}`,
-        };
+    if (d && (d.name || d.phone || d.email)) {
+      const enqRecord = {
+        id: Date.now(),
+        student: d.name || 'Website Visitor',
+        phone: d.phone || '',
+        email: d.email || '',
+        timestamp: 'Just now',
+        course: d.programme || d.course || d.goal || 'Online Degree',
+        university: d.university || 'Shortlist Pending',
+        triggerField: d.source || d.kind || 'Counselling Request',
+        pageUrl: payload.page,
+        status: 'Unread',
+        source: /ask/i.test(String(d.source || '')) ? 'Ask counsellor' : 'Website Form',
+        counsellor: 'Unassigned',
+        question: d.message || d.notes || d.question || `Enquiry from ${payload.page}`,
+        captchaToken: d.captchaToken || '',
+        website: d.website || '',
+      };
+      try {
         const enqKey = 'dc_admin_enquiries_v1';
         const prevEnq = JSON.parse(localStorage.getItem(enqKey) || '[]');
         if (Array.isArray(prevEnq)) {
           prevEnq.unshift(enqRecord);
           localStorage.setItem(enqKey, JSON.stringify(prevEnq.slice(0, 200)));
         }
-        if (isSupabaseConfigured) {
-          insertEnquiryDb(enqRecord).catch(() => {});
-        }
+      } catch {}
+      if (isSupabaseConfigured) {
+        await insertEnquiryDb(enqRecord);
       }
-    } catch {}
+    }
   };
 
   /* ===== Reviews Page ===== */
   (() => {
     if (document.body.getAttribute('data-page') !== 'reviews' || !$('rvf')) return;
     let idDoc = '';
-    const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+    reviewCaptcha = mountTurnstile($('cf-ts-review'));
     const stars = (n) => '★★★★★'.slice(0, n) + '☆☆☆☆☆'.slice(0, 5 - n);
 
     function renderReviewsList(reviews) {
@@ -2487,7 +2676,7 @@ export function mountAppController({ onNavigate } = {}) {
     });
 
     elAdd($('rvb'), 'input', function () { $('rvcnt').textContent = `${this.value.length} / 1000`; });
-    elAdd($('rvf'), 'submit', (ev) => {
+    elAdd($('rvf'), 'submit', async (ev) => {
       ev.preventDefault();
       const m = $('rvmsg');
       m.className = 'rvmsg';
@@ -2518,6 +2707,21 @@ export function mountAppController({ onNavigate } = {}) {
         m.textContent = 'Please confirm both declarations before publishing.';
         return;
       }
+      const capStatus = reviewCaptcha ? reviewCaptcha.getStatus() : { token: '', expired: false, errored: false, ready: false };
+      if (isSupabaseConfigured && !capStatus.ready) {
+        m.className = 'rvmsg err';
+        m.textContent = capStatus.expired
+          ? 'Verification expired. Please complete the check again.'
+          : capStatus.errored
+            ? 'Verification failed. Please retry the check.'
+            : reviewCaptcha?.configured
+              ? 'Please complete the bot verification check.'
+              : 'Bot verification is not configured on this environment.';
+        return;
+      }
+      const hpVal = $('cf-hp-review') ? $('cf-hp-review').value : '';
+      const subBtn = $('rvsub');
+      if (subBtn) subBtn.disabled = true;
       try {
         const list = readStoredReviews();
         const bodyText = d.body.trim();
@@ -2546,18 +2750,24 @@ export function mountAppController({ onNavigate } = {}) {
           adminReplyBy: '',
           adminReplyAt: '',
           createdAt: new Date().toISOString(),
+          captchaToken: capStatus.token,
+          website: hpVal,
         };
+        if (isSupabaseConfigured) {
+          await submitPublicReviewDb(newReview);
+        }
+        reviewCaptcha?.reset();
         list.unshift(newReview);
         saveStoredReviews(list);
-        if (isSupabaseConfigured) {
-          submitPublicReviewDb(newReview).catch(() => {});
-        }
         $('rvf').innerHTML =
           '<p class="rvok"><b>Thank you!</b> Your review has been received and sent to our team for moderation. It will appear on this page once approved.</p>';
         load();
-      } catch {
+      } catch (err) {
+        reviewCaptcha?.reset();
         m.className = 'rvmsg err';
-        m.textContent = 'Could not save your review in browser storage.';
+        m.textContent = err?.message || 'Could not submit your review right now. Please try again.';
+      } finally {
+        if (subBtn) subBtn.disabled = false;
       }
     });
 
@@ -2585,7 +2795,18 @@ export function mountAppController({ onNavigate } = {}) {
       }
       list.sort((a, b) => a.localeCompare(b));
       const cur = sp.value;
-      sp.innerHTML = `<option value="">Select specialisation</option>${list.map((s) => `<option>${esc(s)}</option>`).join('')}`;
+      const def = document.createElement('option');
+      def.value = '';
+      def.textContent = 'Select specialisation';
+      sp.replaceChildren(
+        def,
+        ...list.map((s) => {
+          const o = document.createElement('option');
+          o.value = s;
+          o.textContent = s;
+          return o;
+        })
+      );
       if (cur && list.indexOf(cur) > -1) sp.value = cur;
     };
 
@@ -2655,6 +2876,10 @@ export function mountAppController({ onNavigate } = {}) {
 
   return function cleanup() {
     ac.abort();
+    contactCaptcha?.remove();
+    popupCaptcha?.remove();
+    quizCaptcha?.remove();
+    reviewCaptcha?.remove();
     timeouts.forEach((id) => clearTimeout(id));
     intervals.forEach((id) => clearInterval(id));
     document.body.style.overflow = '';

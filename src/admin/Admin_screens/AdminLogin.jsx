@@ -53,15 +53,26 @@ export default function AdminLogin({ onLogin }) {
           setError('Access denied: no authorized role assigned to this account.');
           return;
         }
-        const isPrivilegedAdmin = ['Super Admin', 'Admin', 'SUPER_ADMIN', 'ADMIN'].includes(appRole);
-        if (isSupabaseConfigured && supabase && isPrivilegedAdmin) {
+        // Task 7: Enforce AAL2 MFA for ALL 4 authorized team roles
+        const validRoles = ['Super Admin', 'Admin', 'Counsellor', 'Digital / Content Editor', 'SUPER_ADMIN', 'ADMIN', 'COUNSELLOR', 'EDITOR'];
+        if (isSupabaseConfigured && !validRoles.includes(appRole)) {
+          await supabase.auth.signOut();
+          setError('Account is missing an authorized team role.');
+          return;
+        }
+        if (isSupabaseConfigured && supabase) {
           const { data: aalData } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
           if (aalData?.currentLevel !== 'aal2') {
             const { data: factorsData } = await supabase.auth.mfa.listFactors();
-            const verifiedTotp = factorsData?.totp?.find((f) => f.status === 'verified');
+            const totpFactors = factorsData?.totp || [];
+            const verifiedTotp = totpFactors.find((f) => f.status === 'verified');
             if (verifiedTotp) {
               setMfaState({ mode: 'verify', factorId: verifiedTotp.id });
             } else {
+              // Clean up stale unverified TOTP factors so interrupted enrollments never lock users out
+              for (const stale of totpFactors.filter((f) => f.status === 'unverified')) {
+                await supabase.auth.mfa.unenroll({ factorId: stale.id }).catch(() => {});
+              }
               const { data: enrollData, error: enrollErr } = await supabase.auth.mfa.enroll({
                 factorType: 'totp',
               });
@@ -80,11 +91,6 @@ export default function AdminLogin({ onLogin }) {
           }
         }
         let userRole = appRole || '';
-        if (isSupabaseConfigured && !['Super Admin', 'Admin', 'Counsellor', 'Digital / Content Editor', 'SUPER_ADMIN', 'ADMIN', 'COUNSELLOR', 'EDITOR'].includes(userRole)) {
-          setError('Account is missing an authorized admin role.');
-          setLoading(false);
-          return;
-        }
         if (!isSupabaseConfigured) {
           try {
             const team = JSON.parse(localStorage.getItem('dc_admin_team_v1') || '[]');
@@ -130,8 +136,8 @@ export default function AdminLogin({ onLogin }) {
         (u.email ? u.email.split('@')[0] : 'Admin');
       const role = u.app_metadata?.role || '';
       if (!['Super Admin', 'Admin', 'Counsellor', 'Digital / Content Editor', 'SUPER_ADMIN', 'ADMIN', 'COUNSELLOR', 'EDITOR'].includes(role)) {
+        await supabase.auth.signOut();
         setError('Account is missing an authorized admin role.');
-        setLoading(false);
         return;
       }
       verifiedUser = { name, email: u.email || '', role };
@@ -173,7 +179,7 @@ export default function AdminLogin({ onLogin }) {
                   : 'Enter 6-Digit Authenticator Code'}
               </p>
               <p className="text-xs text-slate-500 mt-1">
-                MFA (`aal2`) is required for Admin and Super Admin accounts.
+                MFA (`aal2`) is required for all team accounts.
               </p>
             </div>
             {mfaState.mode === 'enroll' && mfaState.qrCode && (
@@ -203,6 +209,25 @@ export default function AdminLogin({ onLogin }) {
             >
               Verify &amp; Continue
             </button>
+            <button
+              type="button"
+              onClick={async () => {
+                setMfaState(null);
+                setMfaCode('');
+                setError('');
+                sessionStorage.removeItem('dc_admin_auth');
+                sessionStorage.removeItem('dc_admin_user');
+                await supabase?.auth?.signOut().catch(() => {});
+              }}
+              className="w-full py-2 text-xs font-semibold text-slate-600 hover:text-slate-900 border border-slate-200 rounded-xl transition-colors"
+            >
+              Cancel &amp; Sign Out
+            </button>
+            {mfaState.mode === 'verify' && (
+              <p className="text-[11px] text-slate-500 text-center">
+                Lost your authenticator device? Ask a Super Admin to reset your MFA factor via Supabase Auth.
+              </p>
+            )}
           </form>
         ) : (
         <form onSubmit={handleSubmit} className="space-y-4">
