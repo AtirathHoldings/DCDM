@@ -1,5 +1,4 @@
 package com.degreechahiye.backend.controller;
-
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -25,11 +24,9 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-
 @RestController
 @RequestMapping("/api")
 public class LeadController {
-
     public record LeadRecord(
         long id,
         String name,
@@ -37,7 +34,6 @@ public class LeadController {
         String assignedCounsellorId,
         String createdBy
     ) {}
-
     public record CreateLeadRequest(
         @NotBlank @Size(max = 120) String name,
         @NotBlank @Size(max = 30) String phone,
@@ -47,7 +43,6 @@ public class LeadController {
         @Size(max = 60) String source,
         @Size(max = 120) String campaign
     ) {}
-
     public record UpdateLeadRequest(
         @Size(max = 60) String currentStatus,
         @Size(max = 60) String stage,
@@ -55,18 +50,14 @@ public class LeadController {
         @Size(max = 60) String followUpWindow,
         @Size(max = 1000) String notes
     ) {}
-
     @Autowired(required = false)
     private JdbcTemplate jdbcTemplate;
-
     private final Map<Long, LeadRecord> testLeads = new ConcurrentHashMap<>();
     private final AtomicLong testIdSeq = new AtomicLong(1);
-
     @GetMapping("/health")
     public ResponseEntity<Map<String, String>> health() {
         return ResponseEntity.ok(Map.of("status", "ok", "service", "dcdm-backend"));
     }
-
     @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'COUNSELLOR')")
     @GetMapping("/leads/me")
     public ResponseEntity<Map<String, Object>> currentUser(@AuthenticationPrincipal Jwt jwt) {
@@ -75,7 +66,6 @@ public class LeadController {
             "email", jwt.getClaimAsString("email") != null ? jwt.getClaimAsString("email") : ""
         ));
     }
-
     @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'COUNSELLOR')")
     @GetMapping("/leads")
     public ResponseEntity<List<LeadRecord>> listLeads(
@@ -101,7 +91,6 @@ public class LeadController {
             );
             return ResponseEntity.ok(rows);
         }
-
         Collection<LeadRecord> all = testLeads.values();
         if (isAdmin(authentication)) {
             return ResponseEntity.ok(List.copyOf(all));
@@ -112,7 +101,6 @@ public class LeadController {
             .toList();
         return ResponseEntity.ok(owned);
     }
-
     @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'COUNSELLOR')")
     @GetMapping("/leads/{id}")
     public ResponseEntity<LeadRecord> getLead(
@@ -138,7 +126,6 @@ public class LeadController {
             }
             return ResponseEntity.ok(lead);
         }
-
         LeadRecord lead = testLeads.get(id);
         if (lead == null) {
             return ResponseEntity.notFound().build();
@@ -151,7 +138,6 @@ public class LeadController {
         }
         return ResponseEntity.ok(lead);
     }
-
     @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'COUNSELLOR')")
     @PostMapping("/leads")
     public ResponseEntity<Map<String, Object>> createLead(
@@ -164,7 +150,6 @@ public class LeadController {
         }
         String safeName = sanitize(request.name());
         String safePhone = sanitize(request.phone());
-
         if (jdbcTemplate != null) {
             Long counsellorId = resolveCounsellorId(jwt);
             Long newId = jdbcTemplate.queryForObject(
@@ -187,7 +172,6 @@ public class LeadController {
                 "phone", safePhone
             ));
         }
-
         long id = testIdSeq.getAndIncrement();
         LeadRecord saved = new LeadRecord(id, safeName, safePhone, callerId, callerId);
         testLeads.put(id, saved);
@@ -199,7 +183,6 @@ public class LeadController {
             "phone", saved.phone()
         ));
     }
-
     @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'COUNSELLOR')")
     @PatchMapping("/leads/{id}")
     public ResponseEntity<Map<String, Object>> updateLead(
@@ -238,7 +221,6 @@ public class LeadController {
         );
         return ResponseEntity.ok(Map.of("ok", true, "id", id));
     }
-
     /** Package-private helper for unit tests to seed unassigned or other-counsellor leads. */
     LeadRecord seedLeadForTest(String name, String phone, String assignedCounsellorId) {
         long id = testIdSeq.getAndIncrement();
@@ -246,7 +228,6 @@ public class LeadController {
         testLeads.put(id, record);
         return record;
     }
-
     private Long resolveCounsellorId(Jwt jwt) {
         String email = jwt.getClaimAsString("email");
         if (email == null || email.isBlank() || jdbcTemplate == null) {
@@ -259,7 +240,6 @@ public class LeadController {
         );
         return ids.size() == 1 ? ids.get(0) : null;
     }
-
     private static LeadRecord mapRow(ResultSet rs, int rowNum) throws SQLException {
         Object cid = rs.getObject("counsellor_id");
         return new LeadRecord(
@@ -270,13 +250,11 @@ public class LeadController {
             "supabase"
         );
     }
-
     private static boolean isAdmin(Authentication authentication) {
         if (authentication == null) return false;
         return authentication.getAuthorities().stream()
             .anyMatch(a -> "ROLE_SUPER_ADMIN".equals(a.getAuthority()) || "ROLE_ADMIN".equals(a.getAuthority()));
     }
-
     private static String sanitize(String value) {
         if (value == null) return "";
         String trimmed = value.trim();

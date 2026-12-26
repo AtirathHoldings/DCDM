@@ -9,17 +9,14 @@
     <version>4.2.0</version>
     <relativePath/>
   </parent>
-
   <groupId>com.degreechahiye</groupId>
   <artifactId>dcdm-backend</artifactId>
   <version>0.0.1-SNAPSHOT</version>
   <name>dcdm-backend</name>
   <description>DegreeChahiye CRM &amp; Admin Secure Backend</description>
-
   <properties>
     <java.version>21</java.version>
   </properties>
-
   <dependencies>
     <dependency>
       <groupId>org.springframework.boot</groupId>
@@ -73,7 +70,6 @@
       <scope>test</scope>
     </dependency>
   </dependencies>
-
   <build>
     <plugins>
       <plugin>
