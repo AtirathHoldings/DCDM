@@ -9,7 +9,3 @@ declare namespace Deno {
     handler: (req: Request) => Response | Promise<Response>
   ): void;
 }
-
-declare module 'https://esm.sh/@supabase/supabase-js@2' {
-  export * from '../../node_modules/@supabase/supabase-js';
-}
